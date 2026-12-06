@@ -1,0 +1,6 @@
+{
+  "name": "CBT Sekolah Nasional",
+  "description": "Aplikasi Web Computer Based Test (CBT) Sekolah dengan protokol anti-kecurangan, dukungan rumus LaTeX/KaTeX, sinkronisasi luring, dan panel proktor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

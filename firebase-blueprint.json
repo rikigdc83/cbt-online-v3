@@ -1,0 +1,166 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized exam proctor or school administrator synced via Firebase Auth",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "proktor"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt"]
+    },
+    "InstitutionSettings": {
+      "title": "InstitutionSettings",
+      "description": "School identity, academic year, event title, and passing score threshold",
+      "type": "object",
+      "properties": {
+        "schoolName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "logoUrl": { "type": "string", "maxLength": 2000 },
+        "academicYear": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "examEventName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "passingScore": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolName", "academicYear", "examEventName", "passingScore", "updatedAt"]
+    },
+    "Exam": {
+      "title": "Exam",
+      "description": "Scheduled subject exam configuration",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "subjectName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "durationMinutes": { "type": "number" },
+        "examDate": { "type": "string", "maxLength": 32 },
+        "isActive": { "type": "boolean" },
+        "randomizeQuestions": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subjectName", "durationMinutes", "examDate", "isActive", "randomizeQuestions", "createdAt", "updatedAt"]
+    },
+    "Question": {
+      "title": "Question",
+      "description": "CBT question item with optional LaTeX formulas and stimulus/option images",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "questionNumber": { "type": "number" },
+        "questionText": { "type": "string", "minLength": 1, "maxLength": 10000 },
+        "imageUrl": { "type": "string", "maxLength": 2000 },
+        "optionA": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "optionB": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "optionC": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "optionD": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "optionE": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "optionAImage": { "type": "string", "maxLength": 2000 },
+        "optionBImage": { "type": "string", "maxLength": 2000 },
+        "optionCImage": { "type": "string", "maxLength": 2000 },
+        "optionDImage": { "type": "string", "maxLength": 2000 },
+        "optionEImage": { "type": "string", "maxLength": 2000 },
+        "correctAnswer": { "type": "string", "enum": ["A", "B", "C", "D", "E"] },
+        "scoreWeight": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["examId", "questionNumber", "questionText", "optionA", "optionB", "optionC", "optionD", "optionE", "correctAnswer", "scoreWeight", "createdAt", "updatedAt"]
+    },
+    "Participant": {
+      "title": "Participant",
+      "description": "Registered student exam participant",
+      "type": "object",
+      "properties": {
+        "examNumber": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "className": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "nisn": { "type": "string", "maxLength": 32 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["examNumber", "fullName", "className", "isActive", "createdAt"]
+    },
+    "ExamSession": {
+      "title": "ExamSession",
+      "description": "Active or locked exam attempt session tracking violations and timing",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "remainingSeconds": { "type": "number" },
+        "isCompleted": { "type": "boolean" },
+        "violationsCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["in_progress", "completed", "disqualified"] },
+        "startTime": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["examId", "participantId", "remainingSeconds", "isCompleted", "violationsCount", "status", "startTime", "updatedAt"]
+    },
+    "StudentAnswer": {
+      "title": "StudentAnswer",
+      "description": "Per-question selected option and doubtful marker inside an exam session",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "questionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "selectedOption": { "type": "string", "enum": ["", "A", "B", "C", "D", "E"] },
+        "isDoubtful": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionId", "questionId", "selectedOption", "isDoubtful", "updatedAt"]
+    },
+    "ExamResult": {
+      "title": "ExamResult",
+      "description": "Final graded score summary for a participant exam submission",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "totalCorrect": { "type": "number" },
+        "totalWrong": { "type": "number" },
+        "totalEmpty": { "type": "number" },
+        "finalScore": { "type": "number" },
+        "passingStatus": { "type": "string", "enum": ["Lulus", "Belum Lulus", "Dicurigai Curang"] },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["examId", "participantId", "totalCorrect", "totalWrong", "totalEmpty", "finalScore", "passingStatus", "completedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Verified proctor/admin registry"
+    },
+    "/institution_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/InstitutionSettings" },
+      "description": "School profile and exam event metadata"
+    },
+    "/exams/{examId}": {
+      "schema": { "$ref": "#/entities/Exam" },
+      "description": "Configured subject exams"
+    },
+    "/exams/{examId}/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/Question" },
+      "description": "Questions belonging to an exam"
+    },
+    "/participants/{participantId}": {
+      "schema": { "$ref": "#/entities/Participant" },
+      "description": "Registered student participants"
+    },
+    "/exam_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ExamSession" },
+      "description": "Student exam sessions and violation records"
+    },
+    "/exam_sessions/{sessionId}/answers/{answerId}": {
+      "schema": { "$ref": "#/entities/StudentAnswer" },
+      "description": "Student answers within a session"
+    },
+    "/exam_results/{resultId}": {
+      "schema": { "$ref": "#/entities/ExamResult" },
+      "description": "Graded student exam results"
+    }
+  }
+}

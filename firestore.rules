@@ -1,0 +1,213 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'riki.rifani19@guru.sma.belajar.id';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['admin', 'proktor'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidInstitutionSettings(data) {
+      return data.keys().hasAll(['schoolName', 'academicYear', 'examEventName', 'passingScore', 'updatedAt']) &&
+        data.keys().hasOnly(['schoolName', 'logoUrl', 'academicYear', 'examEventName', 'passingScore', 'updatedAt']) &&
+        data.schoolName is string && data.schoolName.size() >= 2 && data.schoolName.size() <= 160 &&
+        isOptionalString(data, 'logoUrl', 2000) &&
+        data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 40 &&
+        data.examEventName is string && data.examEventName.size() >= 2 && data.examEventName.size() <= 160 &&
+        data.passingScore is number && data.passingScore >= 0 && data.passingScore <= 100 &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidExam(data) {
+      return data.keys().hasAll(['title', 'subjectName', 'durationMinutes', 'examDate', 'isActive', 'randomizeQuestions', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'subjectName', 'durationMinutes', 'examDate', 'isActive', 'randomizeQuestions', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.subjectName is string && data.subjectName.size() >= 2 && data.subjectName.size() <= 120 &&
+        data.durationMinutes is number && data.durationMinutes >= 5 && data.durationMinutes <= 360 &&
+        data.examDate is string && data.examDate.size() <= 32 &&
+        data.isActive is bool &&
+        data.randomizeQuestions is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidQuestion(data, examId) {
+      return data.keys().hasAll(['examId', 'questionNumber', 'questionText', 'optionA', 'optionB', 'optionC', 'optionD', 'optionE', 'correctAnswer', 'scoreWeight', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['examId', 'questionNumber', 'questionText', 'imageUrl', 'optionA', 'optionB', 'optionC', 'optionD', 'optionE', 'optionAImage', 'optionBImage', 'optionCImage', 'optionDImage', 'optionEImage', 'correctAnswer', 'scoreWeight', 'createdAt', 'updatedAt']) &&
+        data.examId == examId &&
+        isValidId(data.examId) &&
+        data.questionNumber is number && data.questionNumber >= 1 && data.questionNumber <= 500 &&
+        data.questionText is string && data.questionText.size() >= 1 && data.questionText.size() <= 10000 &&
+        isOptionalString(data, 'imageUrl', 2000) &&
+        data.optionA is string && data.optionA.size() >= 1 && data.optionA.size() <= 2000 &&
+        data.optionB is string && data.optionB.size() >= 1 && data.optionB.size() <= 2000 &&
+        data.optionC is string && data.optionC.size() >= 1 && data.optionC.size() <= 2000 &&
+        data.optionD is string && data.optionD.size() >= 1 && data.optionD.size() <= 2000 &&
+        data.optionE is string && data.optionE.size() >= 1 && data.optionE.size() <= 2000 &&
+        isOptionalString(data, 'optionAImage', 2000) &&
+        isOptionalString(data, 'optionBImage', 2000) &&
+        isOptionalString(data, 'optionCImage', 2000) &&
+        isOptionalString(data, 'optionDImage', 2000) &&
+        isOptionalString(data, 'optionEImage', 2000) &&
+        data.correctAnswer in ['A', 'B', 'C', 'D', 'E'] &&
+        data.scoreWeight is number && data.scoreWeight > 0 && data.scoreWeight <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidParticipant(data) {
+      return data.keys().hasAll(['examNumber', 'fullName', 'className', 'isActive', 'createdAt']) &&
+        data.keys().hasOnly(['examNumber', 'fullName', 'className', 'nisn', 'isActive', 'createdAt']) &&
+        data.examNumber is string && data.examNumber.size() >= 2 && data.examNumber.size() <= 64 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 160 &&
+        data.className is string && data.className.size() >= 1 && data.className.size() <= 64 &&
+        isOptionalString(data, 'nisn', 32) &&
+        data.isActive is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidExamSession(data) {
+      return data.keys().hasAll(['examId', 'participantId', 'remainingSeconds', 'isCompleted', 'violationsCount', 'status', 'startTime', 'updatedAt']) &&
+        data.keys().hasOnly(['examId', 'participantId', 'remainingSeconds', 'isCompleted', 'violationsCount', 'status', 'startTime', 'updatedAt']) &&
+        isValidId(data.examId) &&
+        isValidId(data.participantId) &&
+        data.remainingSeconds is number && data.remainingSeconds >= 0 && data.remainingSeconds <= 21600 &&
+        data.isCompleted is bool &&
+        data.violationsCount is number && data.violationsCount >= 0 && data.violationsCount <= 10 &&
+        data.status in ['in_progress', 'completed', 'disqualified'] &&
+        data.startTime is timestamp &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidStudentAnswer(data, sessionId) {
+      return data.keys().hasAll(['sessionId', 'questionId', 'selectedOption', 'isDoubtful', 'updatedAt']) &&
+        data.keys().hasOnly(['sessionId', 'questionId', 'selectedOption', 'isDoubtful', 'updatedAt']) &&
+        data.sessionId == sessionId &&
+        isValidId(data.sessionId) &&
+        isValidId(data.questionId) &&
+        data.selectedOption in ['', 'A', 'B', 'C', 'D', 'E'] &&
+        data.isDoubtful is bool &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidExamResult(data) {
+      return data.keys().hasAll(['examId', 'participantId', 'totalCorrect', 'totalWrong', 'totalEmpty', 'finalScore', 'passingStatus', 'completedAt']) &&
+        data.keys().hasOnly(['examId', 'participantId', 'totalCorrect', 'totalWrong', 'totalEmpty', 'finalScore', 'passingStatus', 'completedAt']) &&
+        isValidId(data.examId) &&
+        isValidId(data.participantId) &&
+        data.totalCorrect is number && data.totalCorrect >= 0 && data.totalCorrect <= 500 &&
+        data.totalWrong is number && data.totalWrong >= 0 && data.totalWrong <= 500 &&
+        data.totalEmpty is number && data.totalEmpty >= 0 && data.totalEmpty <= 500 &&
+        data.finalScore is number && data.finalScore >= 0 && data.finalScore <= 100 &&
+        data.passingStatus in ['Lulus', 'Belum Lulus', 'Dicurigai Curang'] &&
+        data.completedAt is timestamp && data.completedAt == request.time;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isVerifiedUser() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isBootstrappedAdmin() && isValidId(adminUid) && isValidAdminUser(incoming()) && incoming().uid == adminUid && incoming().createdAt == request.time;
+      allow update: if isBootstrappedAdmin() && isValidId(adminUid) && isValidAdminUser(incoming()) && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role']);
+      allow delete: if isBootstrappedAdmin() && isValidId(adminUid);
+    }
+
+    match /institution_settings/{settingId} {
+      allow get: if isAdmin() && isValidId(settingId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(settingId) && isValidInstitutionSettings(incoming());
+      allow update: if isAdmin() && isValidId(settingId) && isValidInstitutionSettings(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['schoolName', 'logoUrl', 'academicYear', 'examEventName', 'passingScore', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /exams/{examId} {
+      allow get: if isAdmin() && isValidId(examId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(examId) && isValidExam(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(examId) && isValidExam(incoming()) && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subjectName', 'durationMinutes', 'examDate', 'isActive', 'randomizeQuestions', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(examId);
+
+      match /questions/{questionId} {
+        allow get: if isAdmin() && isValidId(examId) && isValidId(questionId);
+        allow list: if isAdmin() && isValidId(examId);
+        allow create: if isAdmin() && isValidId(examId) && isValidId(questionId) && exists(/databases/$(database)/documents/exams/$(examId)) && isValidQuestion(incoming(), examId) && incoming().createdAt == request.time;
+        allow update: if isAdmin() && isValidId(examId) && isValidId(questionId) && exists(/databases/$(database)/documents/exams/$(examId)) && isValidQuestion(incoming(), examId) && incoming().examId == existing().examId && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['questionNumber', 'questionText', 'imageUrl', 'optionA', 'optionB', 'optionC', 'optionD', 'optionE', 'optionAImage', 'optionBImage', 'optionCImage', 'optionDImage', 'optionEImage', 'correctAnswer', 'scoreWeight', 'updatedAt']);
+        allow delete: if isAdmin() && isValidId(examId) && isValidId(questionId);
+      }
+    }
+
+    match /participants/{participantId} {
+      allow get: if isAdmin() && isValidId(participantId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(participantId) && isValidParticipant(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(participantId) && isValidParticipant(incoming()) && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['examNumber', 'fullName', 'className', 'nisn', 'isActive']);
+      allow delete: if isAdmin() && isValidId(participantId);
+    }
+
+    match /exam_sessions/{sessionId} {
+      allow get: if isAdmin() && isValidId(sessionId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(sessionId) && isValidExamSession(incoming()) && exists(/databases/$(database)/documents/exams/$(incoming().examId)) && exists(/databases/$(database)/documents/participants/$(incoming().participantId)) && incoming().startTime == request.time;
+      allow update: if isAdmin() && isValidId(sessionId) && isValidExamSession(incoming()) && incoming().examId == existing().examId && incoming().participantId == existing().participantId && incoming().startTime == existing().startTime && incoming().diff(existing()).affectedKeys().hasOnly(['remainingSeconds', 'isCompleted', 'violationsCount', 'status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(sessionId);
+
+      match /answers/{answerId} {
+        allow get: if isAdmin() && isValidId(sessionId) && isValidId(answerId);
+        allow list: if isAdmin() && isValidId(sessionId);
+        allow create: if isAdmin() && isValidId(sessionId) && isValidId(answerId) && exists(/databases/$(database)/documents/exam_sessions/$(sessionId)) && isValidStudentAnswer(incoming(), sessionId);
+        allow update: if isAdmin() && isValidId(sessionId) && isValidId(answerId) && exists(/databases/$(database)/documents/exam_sessions/$(sessionId)) && isValidStudentAnswer(incoming(), sessionId) && incoming().sessionId == existing().sessionId && incoming().questionId == existing().questionId && incoming().diff(existing()).affectedKeys().hasOnly(['selectedOption', 'isDoubtful', 'updatedAt']);
+        allow delete: if isAdmin() && isValidId(sessionId) && isValidId(answerId);
+      }
+    }
+
+    match /exam_results/{resultId} {
+      allow get: if isAdmin() && isValidId(resultId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(resultId) && isValidExamResult(incoming()) && exists(/databases/$(database)/documents/exams/$(incoming().examId)) && exists(/databases/$(database)/documents/participants/$(incoming().participantId));
+      allow update: if isAdmin() && isValidId(resultId) && isValidExamResult(incoming()) && incoming().examId == existing().examId && incoming().participantId == existing().participantId && incoming().diff(existing()).affectedKeys().hasOnly(['totalCorrect', 'totalWrong', 'totalEmpty', 'finalScore', 'passingStatus', 'completedAt']);
+      allow delete: if isAdmin() && isValidId(resultId);
+    }
+  }
+}
